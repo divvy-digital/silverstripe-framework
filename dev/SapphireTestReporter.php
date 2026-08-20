@@ -113,6 +113,35 @@ class SapphireTestReporter implements PHPUnit_Framework_TestListener {
 	 * @return void
 	 */
 	public function startTestSuite( PHPUnit_Framework_TestSuite $suite) {
+		// ignore one kind of suite that PHPUnit reports through this method, the wrapper it
+		// builds around a @dataProvider test method. Suites for test classes are still recorded exactly
+		// as before. The tests inside the wrapper still run and are still recorded; they are attributed
+		// to their own class's suite rather than to the wrapper.
+		//
+		// Terms. Two kinds of suite reach this method:
+		//   1. One per test class, named after the class. This is what $currentSuite is documented to
+		//      hold (see the property docblock above) and what this reporter accumulates results into.
+		//      Called the class suite below.
+		//   2. One wrapper per test method annotated @dataProvider, named "ClassName::methodName". A
+		//      data provider is the method named by that annotation; it returns one row of arguments per
+		//      case, and PHPUnit runs the annotated method once per row, each row becoming its own test
+		//      inside the wrapper. The wrapper is nested inside the class suite rather than following it.
+		// A method with no @dataProvider gets no wrapper: PHPUnit_Framework_TestSuite::createTest()
+		// returns a plain PHPUnit_Framework_TestCase that joins the class suite directly. So the
+		// annotation decides which shape a method takes when the suites are built, and the argument type
+		// here is what identifies a wrapper once the run is under way. PHPUnit singles out this same
+		// type the same way, via instanceof, in PHPUnit_Framework_TestSuite::addTestMethod().
+		//
+		// This reporter holds one suite at a time, so it has nowhere to put the nesting. Left
+		// unguarded, the wrapper arrives carrying a name and the code below takes it for the next suite
+		// rather than a nested one: it archives the class suite while that class still has methods left
+		// to run, and puts the wrapper in $currentSuite. endTestSuite() then clears $currentSuite when
+		// the wrapper closes, so the class's remaining methods have no suite. endCurrentTest() reads
+		// $currentSuite without checking it, so the run ends there with "Call to a member function
+		// getName() on null" and every later test goes unrun. Returning early keeps the class suite in
+		// $currentSuite for the whole class, so those remaining methods still have a suite to be
+		// recorded against.
+		if($suite instanceof PHPUnit_Framework_TestSuite_DataProvider) return;
 		if(strlen($suite->getName())) {
 			$this->endCurrentTestSuite();
 		$this->currentSuite = array(
@@ -293,6 +322,14 @@ class SapphireTestReporter implements PHPUnit_Framework_TestListener {
 	 * @return void
 	 */
 	public function endTestSuite( PHPUnit_Framework_TestSuite $suite) {
+		// What: the matching skip for the wrapper suite described in startTestSuite().
+		//
+		// Why both halves skip: this is the half that clears $currentSuite. Skipping only in
+		// startTestSuite() would leave this method to archive and clear whatever is in $currentSuite
+		// when the wrapper closes, which by then is the class suite, reproducing the same failure.
+		// Skipping only here would leave the wrapper sitting in $currentSuite, so the class's remaining
+		// methods would be recorded against the wrapper instead of their own class.
+		if($suite instanceof PHPUnit_Framework_TestSuite_DataProvider) return;
 		if(strlen($suite->getName())) {
 			$this->endCurrentTestSuite();
 		}
