@@ -103,6 +103,11 @@ abstract class ModelAdmin extends LeftAndMain {
 	public function init() {
 		parent::init();
 
+		// A response the parent already finished, such as the login redirect, ends the request here.
+		if($this->getResponse()->isFinished()) {
+			return;
+		}
+
 		$models = $this->getManagedModels();
 
 		if($this->getRequest()->param('ModelClass')) {
@@ -112,9 +117,11 @@ abstract class ModelAdmin extends LeftAndMain {
 			$this->modelClass = key($models);
 		}
 
-		// security check for valid models
+		// An unknown model class in the URL is a missing page, so it answers 404. Only an
+		// authorised CMS member gets this far, so it is logged as a likely broken CMS link.
 		if(!array_key_exists($this->modelClass, $models)) {
-			user_error('ModelAdmin::init(): Invalid Model class', E_USER_ERROR);
+			SS_Log::log("ModelAdmin::init(): Unknown model class '$this->modelClass' requested by an authorised CMS member", SS_Log::WARN);
+			$this->httpError(404, 'Unknown model class');
 		}
 
 		Requirements::javascript(FRAMEWORK_ADMIN_DIR . '/javascript/ModelAdmin.js');
