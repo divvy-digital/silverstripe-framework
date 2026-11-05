@@ -726,10 +726,14 @@ class Security extends Controller implements TemplateGlobalProvider {
 				$curMember->logOut();
 			}
 
-			if (!headers_sent()) {
-				// To avoid a potential session fixation attack
-				// we're refreshing the session id so that it's
-				// always new and random for every authentication
+			// To avoid a potential session fixation attack we're refreshing the session id
+			// so that it's always new and random for every authentication.
+			// Only an active session can be regenerated. A request that arrives without a
+			// session cookie (the reset link opened in a different browser, by someone other
+			// than the requester, or after the session expired) has no session yet; the
+			// session started when AutoLoginHash is saved below already gets a new random
+			// id, so skipping the regenerate keeps the same protection.
+			if (!headers_sent() && session_status() === PHP_SESSION_ACTIVE) {
 				session_regenerate_id(true);
 			}
 			// Store the hash for the change password form. Will be unset after reload within the ChangePasswordForm.
