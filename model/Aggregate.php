@@ -54,8 +54,10 @@ class Aggregate extends ViewableData {
     protected static function set_as_file_cache_to_avoid_clearing_entire_cache()
     {
         $cachedir = TEMP_FOLDER . DIRECTORY_SEPARATOR . 'aggregatecache';
-        if (!is_dir($cachedir)) {
-            mkdir($cachedir);
+        // Concurrent processes can create the folder between is_dir() and mkdir(), so a failed
+        // mkdir() is only reported when the folder still does not exist.
+        if (!is_dir($cachedir) && !@mkdir($cachedir) && !is_dir($cachedir)) {
+            user_error("Failed to create aggregate cache folder $cachedir", E_USER_WARNING);
         }
         SS_Cache::add_backend('aggregatecache', 'File', array('cache_dir' => $cachedir));
         SS_Cache::pick_backend('aggregatecache', 'aggregate');

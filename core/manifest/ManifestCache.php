@@ -22,7 +22,11 @@ interface ManifestCache {
 class ManifestCache_File implements ManifestCache {
 	function __construct($name) {
 		$this->folder = TEMP_FOLDER.DIRECTORY_SEPARATOR.$name;
-		if (!is_dir($this->folder)) mkdir($this->folder);
+		// Concurrent processes can create the folder between is_dir() and mkdir(), so a failed
+		// mkdir() is only reported when the folder still does not exist.
+		if (!is_dir($this->folder) && !@mkdir($this->folder) && !is_dir($this->folder)) {
+			user_error("Failed to create manifest cache folder $this->folder", E_USER_WARNING);
+		}
 	}
 
 	function load($key) {
