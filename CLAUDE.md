@@ -9,8 +9,7 @@ exact commit. The `3.7` branch (GitHub's default, so set a pull request's base t
 `dev` branch are not tracked: a commit there does not reach a deploy.
 
 To change framework code, commit and push it to `main` of `divvy-digital/silverstripe-framework`,
-never in an installed `framework/` copy, then in generate run
-`composer update silverstripe/framework` and commit the `composer.lock` bump. An edit to
-generate's `framework/` folder has no lasting effect: it is gitignored and `composer install`
-overwrites it. The upstream project is long dead, so diverging from it is fine; generate always
-serves the framework from `/framework`.
+then in generate run `composer update silverstripe/framework` and commit the `composer.lock` bump.
+An edit to generate's `framework/` folder has no lasting effect: it is gitignored and
+`composer install` overwrites it. The upstream project is long dead, so diverging from it is fine;
+generate always serves the framework from `/framework`.
